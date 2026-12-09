@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>Uçak Teknolojisi Atölye</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:#f1f5f9;font-family:Arial,sans-serif}
+header{background:#172554;padding:22px 16px}
+header h2{margin:0 0 6px}
+header p{margin:0;color:#bfdbfe;font-size:13px}
+main{max-width:900px;margin:auto;padding:18px}
+input,select,button{width:100%;padding:13px;border-radius:9px;border:1px solid #475569;margin:6px 0;font-size:15px}
+input,select{background:#1e293b;color:white}
+button{background:#2563eb;color:white;border:0;font-weight:bold}
+button:active{opacity:.7}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}
+.stat,.item,.panel{background:#1e293b;padding:14px;border-radius:12px;margin:10px 0}
+.stat{text-align:center}
+.stat strong{display:block;font-size:23px;color:#60a5fa}
+.item h3{margin:4px 0 10px}
+.small{font-size:13px;color:#cbd5e1;line-height:1.6}
+.tag{display:inline-block;background:#334155;padding:5px 9px;border-radius:6px;font-size:12px}
+.return{background:#15803d}
+.danger{background:#b91c1c}
+h3{color:#93c5fd}
+footer{text-align:center;color:#64748b;padding:25px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h2>✈️ ATÖLYE TAKİP</h2>
+<p>Uçak Teknolojisi | Zimmet ve Konum Sistemi</p>
+</header>
+
+<main>
+<h3>🔍 Alet Ara</h3>
+<input id="search" placeholder="Alet adı veya kategori ara...">
+
+<div class="stats">
+<div class="stat"><strong id="total">0</strong><small>Toplam</small></div>
+<div class="stat"><strong id="available">0</strong><small>Atölyede</small></div>
+<div class="stat"><strong id="used">0</strong><small>Zimmetli</small></div>
+</div>
+
+<h3>🧰 Atölye Malzemeleri</h3>
+<div id="items"></div>
+
+<div class="panel">
+<h3>➕ Yeni Alet Ekle</h3>
+<input id="newName" placeholder="Aletin adı">
+<input id="newCategory" placeholder="Kategori">
+<input id="newCabinet" placeholder="Dolap (Örn: D-01)">
+<input id="newShelf" placeholder="Raf numarası">
+<input id="newQuantity" type="number" min="1" placeholder="Miktar">
+<button onclick="addItem()">Aleti Kaydet</button>
+</div>
+
+<div class="panel">
+<h3>📋 Zimmet Bilgileri</h3>
+<div id="records"></div>
+</div>
+</main>
+
+<footer>Uçak Teknolojisi Atölye Takip Sistemi</footer>
+
+<script>
+const starter=[
+{id:1,name:"Cleko Pensi (Yaylı)",category:"El Aleti",cabinet:"D-01",shelf:"1",quantity:12,holder:""},
+{id:2,name:"1/8 Countersunk Perçin",category:"Sarf Malzeme",cabinet:"D-01",shelf:"2",quantity:4,holder:""},
+{id:3,name:"Tork Anahtarı (3/8 İnç)",category:"Ölçü Aleti",cabinet:"D-02",shelf:"1",quantity:3,holder:"Ahmet Yılmaz"},
+{id:4,name:"Havalı Perçin Tabancası",category:"Güç Aleti",cabinet:"D-02",shelf:"3",quantity:5,holder:""},
+{id:5,name:"Kumpas (Dijital 150mm)",category:"Ölçü Aleti",cabinet:"D-03",shelf:"1",quantity:8,holder:""}
+];
+
+let items;
+try{
+items=JSON.parse(localStorage.getItem("atolyeItems"))||starter;
+}catch(e){items=starter;}
+
+let records=[];
+try{
+records=JSON.parse(localStorage.getItem("atolyeRecords"))||[];
+}catch(e){records=[];}
+
+function save(){
+localStorage.setItem("atolyeItems",JSON.stringify(items));
+localStorage.setItem("atolyeRecords",JSON.stringify(records));
+}
+
+function render(){
+const q=document.getElementById("search").value.toLocaleLowerCase("tr");
+const filtered=items.filter(x=>
+(x.name+" "+x.category+" "+x.cabinet+" "+x.shelf).toLocaleLowerCase("tr").includes(q)
+);
+document.getElementById("total").textContent=items.reduce((a,x)=>a+x.quantity,0);
+document.getElementById("available").textContent=items.filter(x=>!x.holder).length;
+document.getElementById("used").textContent=items.filter(x=>x.holder).length;
+
+document.getElementById("items").innerHTML=filtered.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.name)}</h3>
+<div class="small">
+Kategori: ${escapeHTML(x.category)}<br>
+📍 Konum: ${escapeHTML(x.cabinet)} / Raf ${escapeHTML(x.shelf)}<br>
+Miktar: ${x.quantity}<br>
+Durum: <span class="tag">${x.holder?"Zimmetli":"Atölyede"}</span>
+${x.holder?"<br>Alan: "+escapeHTML(x.holder):""}
+</div>
+${!x.holder?`<button onclick="checkout(${x.id})">Teslim Al</button>`:
+`<button class="return" onclick="giveBack(${x.id})">İade Et</button>`}
+</div>`).join("")||"<p>Alet bulunamadı.</p>";
+
+document.getElementById("records").innerHTML=records.slice().reverse().map(r=>
+`<p class="small">${escapeHTML(r.name)} — ${escapeHTML(r.person)} — ${escapeHTML(r.action)}<br>${escapeHTML(r.date)}</p>`
+).join("")||"Henüz işlem yok.";
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[c]);
+}
+
+function checkout(id){
+const x=items.find(i=>i.id===id);
+const person=prompt("Öğrencinin adını ve soyadını gir:");
+if(!person||!person.trim())return;
+if(x.holder){alert("Bu alet zaten zimmetli.");return;}
+x.holder=person.trim();
+records.push({name:x.name,person:x.holder,action:"Teslim alındı",date:new Date().toLocaleString("tr-TR")});
+save();render();
+}
+
+function giveBack(id){
+const x=items.find(i=>i.id===id);
+if(!x.holder)return;
+if(!confirm(x.name+" iade edilsin mi?"))return;
+records.push({name:x.name,person:x.holder,action:"İade edildi",date:new Date().toLocaleString("tr-TR")});
+x.holder="";
+save();render();
+}
+
+function addItem(){
+const name=document.getElementById("newName").value.trim();
+const category=document.getElementById("newCategory").value.trim();
+const cabinet=document.getElementById("newCabinet").value.trim();
+const shelf=document.getElementById("newShelf").value.trim();
+const quantity=Number(document.getElementById("newQuantity").value);
+if(!name||!category||!cabinet||!shelf||!Number.isInteger(quantity)||quantity<1){
+alert("Lütfen bütün alanları doğru doldur.");
+return;
+}
+items.push({id:Date.now(),name,category,cabinet,shelf,quantity,holder:""});
+save();render();
+["newName","newCategory","newCabinet","newShelf","newQuantity"].forEach(id=>document.getElementById(id).value="");
+alert("Alet eklendi!");
+}
+
+document.getElementById("search").addEventListener("input",render);
+render();
+</script>
+</body>
+</html>
